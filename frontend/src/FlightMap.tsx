@@ -26,10 +26,11 @@ export function FlightMap({ lines, airports, label }: { lines: Line[]; airports:
   useEffect(() => {
     const layer = L.featureGroup();
     const bounds = L.latLngBounds([]);
+    const unwrapped = lines.map((line) => ({ ...line, points: unwrap(line.points) }));
     // The background repeats every 360° when it is moved sideways, so everything on it has to repeat as well.
     for (const shift of [0, -360, 360]) {
-      for (const { points, gap } of lines) {
-        const line = unwrap(points).map(([lat, lon]) => L.latLng(lat, lon + shift));
+      for (const { points, gap } of unwrapped) {
+        const line = points.map(([lat, lon]) => L.latLng(lat, lon + shift));
         L.polyline(line, { className: gap ? "path gap" : "path", interactive: false }).addTo(layer);
         if (!shift) bounds.extend(L.latLngBounds(line));
       }
@@ -56,8 +57,12 @@ export function FlightMap({ lines, airports, label }: { lines: Line[]; airports:
 /** Let longitudes run past ±180° instead of jumping, or the line would go once around the world. */
 function unwrap(points: Line["points"]): Line["points"] {
   let last = points[0]?.[1] ?? 0;
-  return points.map(([lat, lon]) => {
+  const line = points.map(([lat, lon]): [number, number] => {
     last = lon + 360 * Math.round((last - lon) / 360);
     return [lat, last];
   });
+  // Tokyo to Los Angeles ends at 242°, the way back at -220°. Move both to the same side of the map.
+  const lons = line.map(([, lon]) => lon);
+  const turns = Math.round((Math.min(...lons) + Math.max(...lons)) / 2 / 360);
+  return line.map(([lat, lon]) => [lat, lon - 360 * turns]);
 }

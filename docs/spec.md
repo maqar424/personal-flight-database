@@ -56,6 +56,8 @@ An empty database shows a short invitation to upload, not empty charts.
 
 - The date of a flight is the local date at the origin.
 - Count distinct airports over origins and destinations together.
+- A route is the same in both directions. A flight whose log starts or ends in mid-air cannot be the shortest one.
+- With a year chosen, "flights per year" becomes "flights per month"; a single bar would say nothing.
 - Do not restrict the file picker with `accept`: phones often do not know the `.kml` type and grey the files out. Check on the server.
 - Use OpenStreetMap tiles with their attribution, and do not store tiles for offline use; their usage policy forbids it.
 - Paths can cross the 180° meridian. None of the first 130 do, but the map must not draw a line around the world.

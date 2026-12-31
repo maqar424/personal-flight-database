@@ -8,7 +8,7 @@ export function plural(count: number, noun: string) {
 
 export const number = (value: number) => Math.round(value).toLocaleString(LOCALE);
 
-export const km = (value: number) => `${number(value)} km`;
+export const km = (value: number) => `${number(value)}\u00a0km`; // no line break before the unit
 
 /** 2030-05-01 -> 1 May 2030 */
 export function day(date: string) {
