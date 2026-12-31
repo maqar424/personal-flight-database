@@ -11,10 +11,11 @@ Read `docs/spec.md` before building anything: it has the screens, the API and th
 - `db/seed/airports.csv`: airport names, positions, countries and time zones.
 - `compose.yaml` and `Dockerfile`: the two services, both with a health check.
 - `backend/flightlog/db.py`: the connection, and the migrations and airport list at startup.
-- `backend/flightlog/app.py`: the web app. So far only `/api/health` and the built frontend.
-- `frontend/`: one page that shows whether the database answers.
+- `backend/flightlog/importer.py`: stores uploaded logs, one transaction per flight.
+- `backend/flightlog/app.py`: the web app: the API and the built frontend.
+- `frontend/`: the upload screen.
 
-Milestone 1 is built. Not there yet: everything from milestone 2 on.
+Milestones 1 and 2 are built. Not there yet: everything from milestone 3 on.
 
 ## Stack
 
@@ -26,7 +27,7 @@ Milestone 1 is built. Not there yet: everything from milestone 2 on.
 ## Commands
 
 ```bash
-cd backend && uv run pytest             # tests; real logs in samples/ are checked too if present
+cd backend && uv run pytest             # tests; needs Docker for a throwaway database; checks real logs in samples/ too
 cd backend && uv run ruff check . && uv run ruff format .
 docker compose up -d --build            # needs .env, see .env.example
 docker compose logs -f app

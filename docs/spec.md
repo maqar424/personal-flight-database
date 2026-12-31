@@ -19,7 +19,7 @@ Run it as a non-root user. Build in stages: `npm run build` first, then a slim P
 | Request | Result |
 |---|---|
 | `GET /api/health` | 200 if the database answers, else 503 |
-| `POST /api/uploads` | Multipart field `files`, many files. Returns `added`, `duplicates` and `errors`, each naming the files. |
+| `POST /api/uploads` | Multipart field `files`, many files. Returns `added` and `duplicates` (one entry per flight, naming its files) and `errors` (one entry per file, with the reason). Every file appears once. |
 | `GET /api/flights` | All flights with airports, aircraft and `path` |
 | `GET /api/flights/{id}` | One flight with all its track points |
 | `PATCH /api/flights/{id}` | Change `seat` and `notes` only |
@@ -31,9 +31,10 @@ Run it as a non-root user. Build in stages: `npm run build` first, then a slim P
 - Hand all files of a request to `parser.pair_files`. All files must arrive in one request, or pairs get torn apart.
 - Save each flight in its own transaction, so one bad file never blocks the others.
 - Store both files unchanged, but under the name from `parser.file_name`: date, flight number and route, such as `2030-05-01_XX123_DUS-MUC.kml`. The uploaded name is not stored. Only the result of the upload shows it, so the owner can tell which file is meant.
-- An airport that is not in the list is added with its code and city, and without a position.
+- An airport that is not in the list is added with its code and city, and without a name, position or time zone. A flight whose log has no three-character airport code is refused.
 - If a flight already exists and the upload brings a file it lacks (the CSV, say), add that file. This also applies to a CSV that arrives alone.
 - Allow at least 300 MB per request.
+- Refuse changes that another website sends through the owner's browser (`Sec-Fetch-Site`).
 
 `GET /api/flights` returns everything at once. That is about 150 kB for 130 flights, and it lets the browser filter, count and work offline without further requests.
 

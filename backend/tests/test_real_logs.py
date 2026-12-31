@@ -19,6 +19,7 @@ def result() -> parser.PairResult:
 
 def test_every_file_is_understood(result):
     assert result.errors == []
+    assert result.lone_csvs == []
 
 
 def test_header_is_complete(result):

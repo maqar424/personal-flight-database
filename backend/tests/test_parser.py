@@ -100,7 +100,6 @@ def test_teleports_are_dropped(pair):
 @pytest.mark.parametrize(
     ("name", "data", "message"),
     [
-        (CSV, (FIXTURES / CSV).read_bytes(), "matching KML is missing"),
         ("notes.txt", b"hello", "Only .csv and .kml"),
         ("broken.kml", b"<kml", "could not be read"),
         ("other.kml", b'<kml xmlns="http://www.opengis.net/kml/2.2"/>', "no Document"),
@@ -121,6 +120,14 @@ def test_bad_files_get_a_clear_message(name, data, message):
     [(bad, text)] = result.errors
     assert bad == name
     assert message in text
+
+
+def test_a_csv_without_its_kml_is_kept_apart(pair):
+    result = parser.pair_files([read(CSV)])
+    assert not result.pairs
+    assert not result.errors
+    [lone] = result.lone_csvs
+    assert (lone.name, lone.callsign, lone.first_ts) == (CSV, pair.header.callsign, pair.points[0].ts)
 
 
 def test_one_bad_file_does_not_stop_the_others():

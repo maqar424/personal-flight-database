@@ -88,8 +88,19 @@ class LogPair:
 
 
 @dataclass(slots=True)
+class LoneCsv:
+    """A CSV without its KML. Not enough for a new flight, but it may belong to one that is already stored."""
+
+    name: str
+    data: bytes
+    callsign: str
+    first_ts: int
+
+
+@dataclass(slots=True)
 class PairResult:
     pairs: list[LogPair] = field(default_factory=list)
+    lone_csvs: list[LoneCsv] = field(default_factory=list)
     errors: list[tuple[str, str]] = field(default_factory=list)  # (file name, message)
 
 
@@ -230,9 +241,9 @@ def pair_files(files: Iterable[tuple[str, bytes]]) -> PairResult:
         if waiting:
             pair.csv_name, pair.csv, pair.points = waiting.pop(0)
         result.pairs.append(pair)
-    for waiting in csvs.values():
-        for name, *_ in waiting:
-            result.errors.append((name, "The matching KML is missing. It holds the airline, airports and aircraft."))
+    for (callsign, first_ts), waiting in csvs.items():
+        for name, data, _ in waiting:
+            result.lone_csvs.append(LoneCsv(name, data, callsign, first_ts))
     return result
 
 

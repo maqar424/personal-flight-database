@@ -1,0 +1,135 @@
+import { type ChangeEvent, type DragEvent, useState } from "react";
+import { type FlightFiles, type UploadResult, upload } from "./api";
+import { type Chosen, fromDrop, fromInput } from "./files";
+
+type State =
+  | { step: "idle" }
+  | { step: "sending"; count: number; share: number }
+  | { step: "done"; result: UploadResult }
+  | { step: "failed"; reason: string };
+
+export function Upload() {
+  const [state, setState] = useState<State>({ step: "idle" });
+  const [over, setOver] = useState(false);
+  const busy = state.step === "sending";
+
+  async function start(choose: () => Chosen[] | Promise<Chosen[]>) {
+    try {
+      const files = await choose();
+      if (!files.length) return setState({ step: "failed", reason: "There are no files in there." });
+      const count = files.length;
+      setState({ step: "sending", count, share: 0 });
+      const result = await upload(files, (share) => setState({ step: "sending", count, share }));
+      setState({ step: "done", result });
+    } catch (error) {
+      setState({ step: "failed", reason: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  function onChoose(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const files = fromInput(input.files!);
+    input.value = ""; // so that choosing the same files again counts as a change
+    if (files.length) start(() => files);
+  }
+
+  function onDrop(event: DragEvent) {
+    event.preventDefault();
+    setOver(false);
+    const data = event.dataTransfer;
+    if (!busy) start(() => fromDrop(data));
+  }
+
+  return (
+    <>
+      <h1>Upload flights</h1>
+      <div
+        className={over ? "drop over" : "drop"}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={onDrop}
+      >
+        <p>Drop Flightradar24 logs or a whole folder here, or</p>
+        <label className="button">
+          Choose files
+          <input type="file" multiple disabled={busy} onChange={onChoose} />
+        </label>{" "}
+        <label className="button">
+          Choose a folder
+          <input type="file" webkitdirectory="" disabled={busy} onChange={onChoose} />
+        </label>
+        <p className="hint">Each flight is a .kml file, ideally with its .csv. Choose both together.</p>
+      </div>
+      <div role="status">
+        {state.step === "sending" && <Progress {...state} />}
+        {state.step === "failed" && <p className="error">{state.reason}</p>}
+        {state.step === "done" && <Result {...state.result} />}
+      </div>
+    </>
+  );
+}
+
+function Progress({ count, share }: { count: number; share: number }) {
+  if (share < 1) {
+    return (
+      <p>
+        Sending {plural(count, "file")} … <progress value={share} />
+      </p>
+    );
+  }
+  return (
+    <p>
+      Reading and storing the flights … <progress />
+    </p>
+  );
+}
+
+function Result({ added, duplicates, errors }: UploadResult) {
+  return (
+    <>
+      <Flights title="Added" flights={added} />
+      <Flights title="Already there" flights={duplicates} />
+      {errors.length > 0 && (
+        <section>
+          <h2>Failed: {plural(errors.length, "file")}</h2>
+          <ul>
+            {errors.map(({ file, reason }, i) => (
+              <li key={i}>
+                <strong>{file}</strong>
+                <br />
+                <span className="error">{reason}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function Flights({ title, flights }: { title: string; flights: FlightFiles[] }) {
+  if (!flights.length) return null;
+  return (
+    <section>
+      <h2>
+        {title}: {plural(flights.length, "flight")}
+      </h2>
+      <ul>
+        {flights.map(({ flight, files }, i) => (
+          <li key={i}>
+            <strong>{flight.replaceAll("_", " ")}</strong>
+            <br />
+            <span className="hint">{files.join(", ")}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function plural(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
