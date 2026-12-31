@@ -2,7 +2,7 @@
 
 Stores Flightradar24 logs of my own flights in PostgreSQL and shows them in a web app that can be installed on a phone.
 
-> **Status:** prepared, not built yet. The parser, the database schema and the specification exist. The app itself comes next: see the milestones in [docs/spec.md](docs/spec.md).
+> **Status:** milestone 1 of 5. The app starts, sets up its database and shows an almost empty page. Uploading and browsing flights come next: see the milestones in [docs/spec.md](docs/spec.md).
 
 ## Install
 
@@ -16,6 +16,8 @@ nano .env                       # set DB_PASSWORD
 docker compose up -d --build
 curl http://127.0.0.1:8080/api/health
 ```
+
+If something else already uses port 8080, set another `APP_PORT` in `.env` and use that number in all commands here.
 
 ## Open it from other devices
 

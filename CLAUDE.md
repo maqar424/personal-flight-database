@@ -9,9 +9,12 @@ Read `docs/spec.md` before building anything: it has the screens, the API and th
 - `backend/flightlog/parser.py`: reads the files, pairs them and works out times and distances. It is finished and was tested on 136 real logs. Use it; do not write a second parser.
 - `db/migrations/001_init.sql`: the schema. It was tested on PostgreSQL 16 with the same logs.
 - `db/seed/airports.csv`: airport names, positions, countries and time zones.
-- `compose.yaml`: the two services. It has only been checked for syntax, because no Docker was available.
+- `compose.yaml` and `Dockerfile`: the two services, both with a health check.
+- `backend/flightlog/db.py`: the connection, and the migrations and airport list at startup.
+- `backend/flightlog/app.py`: the web app. So far only `/api/health` and the built frontend.
+- `frontend/`: one page that shows whether the database answers.
 
-Not there yet: `Dockerfile`, web API, frontend.
+Milestone 1 is built. Not there yet: everything from milestone 2 on.
 
 ## Stack
 
