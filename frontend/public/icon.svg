@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1757ac"/>
+  <path d="M88 436Q112 372 164 344" fill="none" stroke="#9dc8f7" stroke-width="14" stroke-linecap="round" stroke-dasharray="2 34"/>
+  <g transform="translate(280 232) rotate(45) scale(1.05)" fill="#fff">
+    <path d="M0-150C14-150 20-120 20-95V95C20 115 10 135 0 135S-20 115-20 95V-95C-20-120-14-150 0-150Z"/>
+    <path d="M14-45 150 50V80L14 35ZM-14-45-150 50V80L-14 35Z"/>
+    <path d="M12 75 62 115V136L8 122ZM-12 75-62 115V136L-8 122Z"/>
+  </g>
+</svg>

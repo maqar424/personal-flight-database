@@ -61,6 +61,13 @@ const UNREACHABLE = "The server could not be reached.";
 
 export const getFlights = async (): Promise<Flight[]> => (await call("GET", "/api/flights")).json();
 
+/** The service worker answers getFlights() from its memory when the server is away; this question it passes on. */
+export const isServerReachable = () =>
+  fetch("/api/health", { signal: AbortSignal.timeout(5000) }).then(
+    () => true,
+    () => false,
+  );
+
 export const getFlight = async (id: number): Promise<FlightDetails> => (await call("GET", `/api/flights/${id}`)).json();
 
 export const changeFlight = (id: number, changes: { seat: string; notes: string }) =>

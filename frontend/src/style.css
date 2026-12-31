@@ -82,6 +82,13 @@ li {
   color: var(--error);
 }
 
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--axis);
+  background: var(--line);
+}
+
 /* Forms */
 
 input,

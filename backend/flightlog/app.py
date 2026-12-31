@@ -97,5 +97,14 @@ def found[T](result: T | None) -> T:
     return result
 
 
+class Frontend(StaticFiles):
+    """Makes the browser ask whether a file has changed before it uses its copy, so an update shows at once."""
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if FRONTEND.is_dir():  # not there when only the backend is being worked on
-    app.mount("/", StaticFiles(directory=FRONTEND, html=True))
+    app.mount("/", Frontend(directory=FRONTEND, html=True))

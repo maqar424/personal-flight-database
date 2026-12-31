@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Flight, getFlights } from "./api";
+import { type Flight, getFlights, isServerReachable } from "./api";
 import { FlightList, INITIAL_VIEW } from "./FlightList";
 import { FlightPage } from "./FlightPage";
 import { Overview } from "./Overview";
@@ -16,10 +16,12 @@ export function App() {
   const [, screen = "", id] = useSyncExternalStore(subscribe, () => location.hash).split("/");
   const [flights, setFlights] = useState<Flight[]>();
   const [error, setError] = useState<string>();
+  const [offline, setOffline] = useState(false);
   const [view, setView] = useState(INITIAL_VIEW); // these two are kept here so that they survive looking at a flight
   const [year, setYear] = useState("");
 
   const reload = useCallback(async () => {
+    isServerReachable().then((reachable) => setOffline(!reachable));
     try {
       setFlights(await getFlights());
       setError(undefined);
@@ -29,8 +31,21 @@ export function App() {
   }, []);
   useEffect(() => void reload(), [reload]);
 
+  useEffect(() => {
+    // Switching a VPN on fires no "online" event, so also look again when the app comes back to the front.
+    const onVisible = () => offline && document.visibilityState === "visible" && reload();
+    addEventListener("online", reload);
+    addEventListener("offline", reload);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      removeEventListener("online", reload);
+      removeEventListener("offline", reload);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [offline, reload]);
+
   function content() {
-    if (screen === "upload") return <Upload onAdded={reload} />;
+    if (screen === "upload") return <Upload offline={offline} onAdded={reload} />;
     if (!flights) {
       if (!error) return <p role="status">Loading …</p>;
       return (
@@ -71,7 +86,14 @@ export function App() {
         {link("flights", "Flights")}
         {link("upload", "Upload")}
       </nav>
-      <main>{content()}</main>
+      <main>
+        {offline && flights && screen !== "upload" && (
+          <p className="notice" role="status">
+            The server cannot be reached. These are the flights from the last visit.
+          </p>
+        )}
+        {content()}
+      </main>
     </>
   );
 }

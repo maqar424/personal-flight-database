@@ -9,10 +9,10 @@ type State =
   | { step: "done"; result: UploadResult }
   | { step: "failed"; reason: string };
 
-export function Upload({ onAdded }: { onAdded: () => void }) {
+export function Upload({ offline, onAdded }: { offline: boolean; onAdded: () => void }) {
   const [state, setState] = useState<State>({ step: "idle" });
   const [over, setOver] = useState(false);
-  const busy = state.step === "sending";
+  const disabled = offline || state.step === "sending";
 
   async function start(choose: () => Chosen[] | Promise<Chosen[]>) {
     try {
@@ -39,7 +39,7 @@ export function Upload({ onAdded }: { onAdded: () => void }) {
     event.preventDefault();
     setOver(false);
     const data = event.dataTransfer;
-    if (!busy) start(() => fromDrop(data));
+    if (!disabled) start(() => fromDrop(data));
   }
 
   return (
@@ -57,15 +57,16 @@ export function Upload({ onAdded }: { onAdded: () => void }) {
         <p>Drop Flightradar24 logs or a whole folder here, or</p>
         <label className="button">
           Choose files
-          <input type="file" multiple disabled={busy} onChange={onChoose} />
+          <input type="file" multiple disabled={disabled} onChange={onChoose} />
         </label>{" "}
         <label className="button">
           Choose a folder
-          <input type="file" webkitdirectory="" disabled={busy} onChange={onChoose} />
+          <input type="file" webkitdirectory="" disabled={disabled} onChange={onChoose} />
         </label>
         <p className="hint">Each flight is a .kml file, ideally with its .csv. Choose both together.</p>
       </div>
       <div role="status">
+        {offline && <p className="notice">The server cannot be reached. Uploading works again as soon as you are online.</p>}
         {state.step === "sending" && <Progress {...state} />}
         {state.step === "failed" && <p className="error">{state.reason}</p>}
         {state.step === "done" && <Result {...state.result} />}

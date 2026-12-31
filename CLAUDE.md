@@ -15,8 +15,9 @@ Read `docs/spec.md` before building anything: it has the screens, the API and th
 - `backend/flightlog/flights.py`: reads, changes and deletes stored flights.
 - `backend/flightlog/app.py`: the web app: the API and the built frontend.
 - `frontend/`: the overview, the flight list, the flight page and the upload screen. The overview counts in the browser, from `GET /api/flights`. The part of the address after `#` says which one is open.
+- `frontend/vite.config.ts`: the web app manifest and the service worker, which keeps the app and the last flight list for offline use.
 
-Milestones 1 to 4 are built. Not there yet: milestone 5 (PWA).
+All five milestones are built. Still open: installing it on an Android phone over the Tailscale address.
 
 ## Stack
 
@@ -50,6 +51,7 @@ docker compose logs -f app
 - From PostgreSQL 18 on, the volume is mounted at `/var/lib/postgresql`, not `/var/lib/postgresql/data`.
 - `postgis/postgis` has no ARM image, so this does not run on a Raspberry Pi.
 - Service workers and "Install app" work only over HTTPS or on `localhost`.
+- After a change to the service worker, check that a new version still replaces an old one at the next start. It needs `skipWaiting` and `clientsClaim`.
 - The owner edits on Windows and runs on Linux: keep LF line endings.
 
 ## Done means

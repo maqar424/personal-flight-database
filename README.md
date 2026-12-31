@@ -2,7 +2,7 @@
 
 Stores Flightradar24 logs of my own flights in PostgreSQL and shows them in a web app that can be installed on a phone.
 
-> **Status:** milestone 4 of 5. Everything works except installing it as an app and using it offline, which come next: see the milestones in [docs/spec.md](docs/spec.md).
+> **Status:** all five milestones in [docs/spec.md](docs/spec.md) are built. Not yet tried on a real phone.
 
 ## Install
 
@@ -27,6 +27,8 @@ The app has no login and listens only on the machine itself. Tailscale makes it 
 sudo tailscale serve --bg 8080
 tailscale serve status          # shows the https://….ts.net address
 ```
+
+On the phone, open that address in Chrome and choose "Install app" from the menu. The app then also starts without a connection and shows the flights from the last visit; uploading, tracks and files need the server.
 
 HTTPS certificates must be switched on once in the Tailscale admin console. If another service already uses the address, add `--https=8443`. Never open the port on the router.
 
