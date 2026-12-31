@@ -1,6 +1,7 @@
 import { type ChangeEvent, type DragEvent, useState } from "react";
 import { type FlightFiles, type UploadResult, upload } from "./api";
 import { type Chosen, fromDrop, fromInput } from "./files";
+import { plural } from "./format";
 
 type State =
   | { step: "idle" }
@@ -8,7 +9,7 @@ type State =
   | { step: "done"; result: UploadResult }
   | { step: "failed"; reason: string };
 
-export function Upload() {
+export function Upload({ onAdded }: { onAdded: () => void }) {
   const [state, setState] = useState<State>({ step: "idle" });
   const [over, setOver] = useState(false);
   const busy = state.step === "sending";
@@ -21,6 +22,7 @@ export function Upload() {
       setState({ step: "sending", count, share: 0 });
       const result = await upload(files, (share) => setState({ step: "sending", count, share }));
       setState({ step: "done", result });
+      if (result.added.length) onAdded();
     } catch (error) {
       setState({ step: "failed", reason: error instanceof Error ? error.message : String(error) });
     }
@@ -118,9 +120,9 @@ function Flights({ title, flights }: { title: string; flights: FlightFiles[] }) 
         {title}: {plural(flights.length, "flight")}
       </h2>
       <ul>
-        {flights.map(({ flight, files }, i) => (
+        {flights.map(({ flight_id, flight, files }, i) => (
           <li key={i}>
-            <strong>{flight.replaceAll("_", " ")}</strong>
+            <a href={`#/flights/${flight_id}`}>{flight.replaceAll("_", " ")}</a>
             <br />
             <span className="hint">{files.join(", ")}</span>
           </li>
@@ -128,8 +130,4 @@ function Flights({ title, flights }: { title: string; flights: FlightFiles[] }) 
       </ul>
     </section>
   );
-}
-
-function plural(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

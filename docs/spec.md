@@ -21,7 +21,7 @@ Run it as a non-root user. Build in stages: `npm run build` first, then a slim P
 | `GET /api/health` | 200 if the database answers, else 503 |
 | `POST /api/uploads` | Multipart field `files`, many files. Returns `added` and `duplicates` (one entry per flight, naming its files) and `errors` (one entry per file, with the reason). Every file appears once. |
 | `GET /api/flights` | All flights with airports, aircraft and `path` |
-| `GET /api/flights/{id}` | One flight with all its track points |
+| `GET /api/flights/{id}` | One flight with its files, all its track points, and the times of those whose position is a GPS error |
 | `PATCH /api/flights/{id}` | Change `seat` and `notes` only |
 | `DELETE /api/flights/{id}` | Delete a flight with its track and files |
 | `GET /api/flights/{id}/files/{kind}` | The stored file (`csv` or `kml`), downloaded under its stored name |

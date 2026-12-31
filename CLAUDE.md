@@ -12,10 +12,11 @@ Read `docs/spec.md` before building anything: it has the screens, the API and th
 - `compose.yaml` and `Dockerfile`: the two services, both with a health check.
 - `backend/flightlog/db.py`: the connection, and the migrations and airport list at startup.
 - `backend/flightlog/importer.py`: stores uploaded logs, one transaction per flight.
+- `backend/flightlog/flights.py`: reads, changes and deletes stored flights.
 - `backend/flightlog/app.py`: the web app: the API and the built frontend.
-- `frontend/`: the upload screen.
+- `frontend/`: the flight list, the flight page and the upload screen. The part of the address after `#` says which one is open.
 
-Milestones 1 and 2 are built. Not there yet: everything from milestone 3 on.
+Milestones 1 to 3 are built. Not there yet: everything from milestone 4 on.
 
 ## Stack
 

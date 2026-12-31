@@ -3,14 +3,16 @@
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
 
-from flightlog import db, importer
+from flightlog import db, flights, importer
 
 FRONTEND = Path(__file__).parents[2] / "frontend" / "dist"
 
@@ -31,6 +33,7 @@ def refuse_other_websites(request: Request, sec_fetch_site: Annotated[str | None
 
 
 app = FastAPI(title="Flight log", lifespan=lifespan, dependencies=[Depends(refuse_other_websites)])
+app.add_middleware(GZipMiddleware)  # makes the flight list and the tracks several times smaller on the way to a phone
 
 
 @app.get("/api/health")
@@ -46,6 +49,52 @@ def health() -> JSONResponse:
 @app.post("/api/uploads")
 def upload(files: list[UploadFile]) -> importer.UploadResult:
     return importer.import_files((f.filename, f.file.read()) for f in files)
+
+
+class Changes(BaseModel):
+    """What the owner can edit. Anything else in the request is an error."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    seat: str | None = None
+    notes: str | None = None
+
+
+@app.get("/api/flights")
+def list_flights() -> list[dict]:
+    return flights.all_flights()
+
+
+@app.get("/api/flights/{flight_id}")
+def get_flight(flight_id: int) -> dict:
+    return found(flights.one_flight(flight_id))
+
+
+@app.patch("/api/flights/{flight_id}", status_code=204)
+def change_flight(flight_id: int, changes: Changes) -> None:
+    # Only the fields that were sent; an empty text clears the field.
+    found(flights.change(flight_id, {k: v or None for k, v in changes.model_dump(exclude_unset=True).items()}))
+
+
+@app.delete("/api/flights/{flight_id}", status_code=204)
+def delete_flight(flight_id: int) -> None:
+    found(flights.delete(flight_id))
+
+
+@app.get("/api/flights/{flight_id}/files/{kind}")
+def download_file(flight_id: int, kind: Literal["csv", "kml"]) -> Response:
+    name, content = found(flights.stored_file(flight_id, kind))
+    # parser.file_name leaves only harmless characters in the name, so it needs no quoting here.
+    return Response(
+        content,
+        media_type={"csv": "text/csv", "kml": "application/vnd.google-earth.kml+xml"}[kind],
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+def found[T](result: T | None) -> T:
+    if not result:
+        raise HTTPException(404, "There is no such flight or file.")
+    return result
 
 
 if FRONTEND.is_dir():  # not there when only the backend is being worked on

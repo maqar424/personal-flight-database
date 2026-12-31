@@ -2,7 +2,7 @@
 
 Stores Flightradar24 logs of my own flights in PostgreSQL and shows them in a web app that can be installed on a phone.
 
-> **Status:** milestone 2 of 5. Flights can be uploaded and are stored, but not looked at yet: see the milestones in [docs/spec.md](docs/spec.md).
+> **Status:** milestone 3 of 5. Flights can be uploaded, searched, looked at, edited and deleted. The overview and the installable app come next: see the milestones in [docs/spec.md](docs/spec.md).
 
 ## Install
 
