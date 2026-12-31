@@ -1,0 +1,45 @@
+# Secrets
+.env
+
+# This repository is public. Flight logs show where you were and when: never commit them.
+/samples/*
+!/samples/README.md
+*.[kK][mM][lL]
+*.[kK][mM][zZ]
+*.[cC][sS][vV]
+!/backend/tests/fixtures/*.kml
+!/backend/tests/fixtures/*.csv
+!/db/seed/airports.csv
+*.xlsx
+
+# The database. Compose keeps it in a Docker volume outside this folder; these rules catch a
+# data folder placed here, and backups or exports in any format.
+/data/
+/db-data/
+/pgdata/
+/postgres-data/
+/db/data/
+/backups/
+*.dump
+*.backup
+*.sql
+!/db/migrations/*.sql
+*.gz
+*.tar
+*.zip
+
+# Build output and caches
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Editors and personal Claude Code settings
+.vscode/
+.idea/
+.DS_Store
+.claude/settings.local.json
+CLAUDE.local.md

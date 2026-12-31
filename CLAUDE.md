@@ -1,0 +1,52 @@
+# Personal flight log
+
+A private web app for one person. It stores Flightradar24 logs (one `.kml` and one `.csv` per flight) in PostgreSQL and shows them on a map and in statistics. It is used a few times a year and runs with Docker Compose on a Linux VM (amd64).
+
+Read `docs/spec.md` before building anything: it has the screens, the API and the milestones. Read `docs/log-format.md` before touching the import.
+
+## What exists
+
+- `backend/flightlog/parser.py`: reads the files, pairs them and works out times and distances. It is finished and was tested on 136 real logs. Use it; do not write a second parser.
+- `db/migrations/001_init.sql`: the schema. It was tested on PostgreSQL 16 with the same logs.
+- `db/seed/airports.csv`: airport names, positions, countries and time zones.
+- `compose.yaml`: the two services. It has only been checked for syntax, because no Docker was available.
+
+Not there yet: `Dockerfile`, web API, frontend.
+
+## Stack
+
+- `db`: PostgreSQL 18 with PostGIS (official PostGIS image)
+- `app`: one container. Python 3.13, FastAPI, psycopg 3, plain SQL without an ORM. It also serves the built frontend.
+- Frontend in `frontend/`: Vite, React, TypeScript, `vite-plugin-pwa`, Leaflet
+- `uv` for Python, `npm` for the frontend. Commit both lock files.
+
+## Commands
+
+```bash
+cd backend && uv run pytest             # tests; real logs in samples/ are checked too if present
+cd backend && uv run ruff check . && uv run ruff format .
+docker compose up -d --build            # needs .env, see .env.example
+docker compose logs -f app
+```
+
+## Rules
+
+- **This repository is public. Never commit real flight logs, database contents, dumps or `.env`**, and never use `git add -f`. The logs show where the owner was. Real logs belong in `samples/`, which git ignores. Tests use the made-up flight in `backend/tests/fixtures/`.
+- Never run `docker compose down -v`: it deletes the database. Never delete or reset the `db-data` volume.
+- Change the schema only with a new file in `db/migrations/`. `001_init.sql` may still be edited until the owner has imported real flights; ask if unsure.
+- Store times in UTC. Convert to the airport's local time only for display.
+- Say when a value is an estimate (`takeoff_source`, `landing_source`) or missing. Never fill a gap with a guess.
+- The app has no login. Do not change the default `127.0.0.1` binding, publish the database port or mount the Docker socket.
+- Keep it small: one user, a few hundred flights. No message queue, cache server, state library or connection pool.
+- Explain database decisions in a sentence or two of plain language; the owner is new to databases.
+
+## Pitfalls
+
+- From PostgreSQL 18 on, the volume is mounted at `/var/lib/postgresql`, not `/var/lib/postgresql/data`.
+- `postgis/postgis` has no ARM image, so this does not run on a Raspberry Pi.
+- Service workers and "Install app" work only over HTTPS or on `localhost`.
+- The owner edits on Windows and runs on Linux: keep LF line endings.
+
+## Done means
+
+Tests and `ruff` pass, `docker compose up -d --build` starts cleanly, and you have used the changed feature in the running app. If you could not run something, say so. Work on one milestone at a time and stop after it for review.

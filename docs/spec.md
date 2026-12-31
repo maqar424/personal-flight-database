@@ -1,0 +1,86 @@
+# Specification
+
+## Goal
+
+The owner opens the app a few times a year, drops in the logs of recent flights and looks at the collection. The first import is about 130 flights (260 files, 150 MB, in one subfolder per year).
+
+The flight tables start empty. Only the airport list is filled in at the first start.
+
+## Behaviour of the `app` container
+
+At startup it applies the files in `db/migrations/` that have not run yet, in order, each in a transaction, and records them in a `schema_migrations` table. It then loads `db/seed/airports.csv` into `airport` if that table is empty.
+
+One process, one worker, one database connection per request. When nobody uses the app, it does nothing.
+
+Run it as a non-root user. Build in stages: `npm run build` first, then a slim Python image that contains the result.
+
+## API
+
+| Request | Result |
+|---|---|
+| `GET /api/health` | 200 if the database answers, else 503 |
+| `POST /api/uploads` | Multipart field `files`, many files. Returns `added`, `duplicates` and `errors`, each naming the files. |
+| `GET /api/flights` | All flights with airports, aircraft and `path` |
+| `GET /api/flights/{id}` | One flight with all its track points |
+| `PATCH /api/flights/{id}` | Change `seat` and `notes` only |
+| `DELETE /api/flights/{id}` | Delete a flight with its track and files |
+| `GET /api/flights/{id}/files/{kind}` | The stored file (`csv` or `kml`), downloaded under its stored name |
+
+**Upload rules**
+
+- Hand all files of a request to `parser.pair_files`. All files must arrive in one request, or pairs get torn apart.
+- Save each flight in its own transaction, so one bad file never blocks the others.
+- Store both files unchanged, but under the name from `parser.file_name`: date, flight number and route, such as `2030-05-01_XX123_DUS-MUC.kml`. The uploaded name is not stored. Only the result of the upload shows it, so the owner can tell which file is meant.
+- An airport that is not in the list is added with its code and city, and without a position.
+- If a flight already exists and the upload brings a file it lacks (the CSV, say), add that file. This also applies to a CSV that arrives alone.
+- Allow at least 300 MB per request.
+
+`GET /api/flights` returns everything at once. That is about 150 kB for 130 flights, and it lets the browser filter, count and work offline without further requests.
+
+## Screens
+
+Works on a phone (360 px wide) and on a desktop. Light and dark follow the system.
+
+**Overview**: number of flights, hours in the air, distance flown, airports, countries, aircraft; a map of all paths; flights per year; the most frequent airlines, airports, routes and aircraft types; longest and shortest flight. A year filter applies to everything on the screen.
+
+**Flights**: a list, newest first, with date, flight number, route, airline, aircraft and time in the air. Search and sort.
+
+**Flight**: the path on a map, altitude and speed over time, all facts, seat and notes (editable), download links for both files, labelled with their stored names, delete with a confirmation. Mark estimated times with "about" and leave missing ones out. Show the delay only if both times exist.
+
+**Upload**: drop files or a whole folder, or choose files, or choose a folder. Then show what was added, what was already there and what failed, with the reason next to each file name.
+
+An empty database shows a short invitation to upload, not empty charts.
+
+**Details that are easy to get wrong**
+
+- The date of a flight is the local date at the origin.
+- Count distinct airports over origins and destinations together.
+- Do not restrict the file picker with `accept`: phones often do not know the `.kml` type and grey the files out. Check on the server.
+- Use OpenStreetMap tiles with their attribution, and do not store tiles for offline use; their usage policy forbids it.
+- Paths can cross the 180° meridian. None of the first 130 do, but the map must not draw a line around the world.
+
+## PWA
+
+Installable, with a name, icons (192 px, 512 px, maskable) and a theme colour. The app shell and the last `GET /api/flights` response are available offline; offline, the upload button is disabled with a short explanation. A new version is loaded at the next start without a manual cache reset.
+
+## Milestones
+
+Each one ends with something that runs. Stop for review after each.
+
+1. **Skeleton.** `Dockerfile`, migrations and seed at startup, `/api/health`, an almost empty page.
+   *Check:* a fresh `docker compose up -d --build` becomes healthy. `flight` has 0 rows and `airport` 9,058. A second start changes nothing. After `docker compose down` and `up`, the data is still there.
+2. **Upload.** `POST /api/uploads` and the upload screen. Database tests start a throwaway PostgreSQL with `testcontainers`.
+   *Check:* the fixtures give 2 flights. Uploading them again gives 2 duplicates and no new rows. A folder with 260 files goes through in one go.
+3. **Browse.** Flight list and flight page, including edit, delete and download.
+   *Check:* a downloaded file is byte-identical to the uploaded one and has the stored name, not the uploaded one.
+4. **Overview.** Numbers, map, rankings, year filter.
+   *Check:* the totals equal a hand-written SQL query.
+5. **PWA.** Manifest, icons, service worker.
+   *Check:* installs on Android over the Tailscale address, and opens in flight mode with the last known flights. Back up and restore once with the commands in `README.md`.
+
+## Later, not now
+
+- Flights without a log, typed in by hand
+- Countries flown over (PostGIS and country borders)
+- Recalculating all flights from the stored files after a parser change
+- Sharing files to the app from the phone's share menu

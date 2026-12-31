@@ -1,0 +1,28 @@
+[project]
+name = "flightlog"
+version = "0.1.0"
+description = "Personal flight log: import, database access and web API"
+requires-python = ">=3.13"
+dependencies = [
+  "defusedxml",
+  "geographiclib",
+  "tzdata; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["flightlog"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
