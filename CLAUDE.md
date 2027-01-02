@@ -15,6 +15,7 @@ Read `docs/spec.md` before building anything: it has the screens, the API and th
 - `backend/flightlog/flights.py`: reads, changes and deletes stored flights.
 - `backend/flightlog/app.py`: the web app: the API and the built frontend.
 - `frontend/`: the overview, the flight list, the flight page and the upload screen. The overview counts in the browser, from `GET /api/flights`. The part of the address after `#` says which one is open.
+- `docs/media-program-guide.md`: for the separate media program: how to use this database. Update it when a migration changes a table that program can read.
 - `frontend/vite.config.ts`: the web app manifest and the service worker, which keeps the app and the last flight list for offline use.
 
 All five milestones are built. Still open: installing it on an Android phone over the Tailscale address.

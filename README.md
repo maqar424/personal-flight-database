@@ -51,7 +51,7 @@ The program connects with:
 | Database | `flightlog` |
 | User | `flight_media`, with the password you chose |
 
-Rules for that program:
+[docs/media-program-guide.md](docs/media-program-guide.md) explains the tables and has tested queries; copy it into the project of that program. The two most important rules:
 
 - Create tables in `media`, for example `media.item`, and link them with `flight_id integer REFERENCES public.flight ON DELETE SET NULL`. If you delete a flight in the app, its photos then stay and only lose their link. Without the `ON DELETE` part, a flight with photos could not be deleted any more.
 - Keep the photos and videos as files on the other machine, and only their path, time and caption in the database. Otherwise every backup contains all the videos. Back up these files separately.
