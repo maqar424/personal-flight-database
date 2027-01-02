@@ -38,6 +38,10 @@ Run it as a non-root user. Build in stages: `npm run build` first, then a slim P
 
 `GET /api/flights` returns everything at once. That is about 150 kB for 130 flights, and it lets the browser filter, count and work offline without further requests.
 
+## Access for the media program
+
+A separate program on another machine adds photos and videos to flights. It connects to the database directly, over Tailscale, as the user `flight_media`. It may read `flight`, `airport`, `aircraft` and `track_point`, and it creates its own tables in the schema `media`, linked to `flight`. It can change nothing else. This app does not use `media`.
+
 ## Screens
 
 Works on a phone (360 px wide) and on a desktop. Light and dark follow the system.

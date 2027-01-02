@@ -42,7 +42,9 @@ docker compose logs -f app
 - Change the schema only with a new file in `db/migrations/`. `001_init.sql` may still be edited until the owner has imported real flights; ask if unsure.
 - Store times in UTC. Convert to the airport's local time only for display.
 - Say when a value is an estimate (`takeoff_source`, `landing_source`) or missing. Never fill a gap with a guess.
-- The app has no login. Do not change the default `127.0.0.1` binding, publish the database port or mount the Docker socket.
+- The app has no login. Do not change the default `127.0.0.1` binding or mount the Docker socket.
+- The database port is published on `127.0.0.1` only, and Tailscale Serve passes it on to the owner's devices. Never bind it to another address.
+- The schema `media` and its tables belong to a separate program on another machine, which logs in as `flight_media` (see `README.md`). Do not change them here, and do not give that user more rights without asking.
 - Keep it small: one user, a few hundred flights. No message queue, cache server, state library or connection pool.
 - Explain database decisions in a sentence or two of plain language; the owner is new to databases.
 

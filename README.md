@@ -32,6 +32,32 @@ On the phone, open that address in Chrome and choose "Install app" from the menu
 
 HTTPS certificates must be switched on once in the Tailscale admin console. If another service already uses the address, add `--https=8443`. Never open the port on the router.
 
+## Use the database from another machine
+
+A separate program on one of your own Tailscale devices can read the flights and add photos and videos to them. It logs in as `flight_media`. This database user can read flights, tracks, airports and aircraft, and keeps its own tables in a separate area called `media`. It cannot change or delete flights, or read the original log files.
+
+Set it up once on the VM. The first command opens an SQL prompt; type `\password flight_media` there, choose a long password and leave with `\q`:
+
+```bash
+docker compose exec db psql -U flightlog flightlog
+sudo tailscale serve --bg --tcp 5432 tcp://127.0.0.1:5432
+```
+
+The program connects with:
+
+| | |
+|---|---|
+| Host and port | the VM's name from `tailscale serve status` (`….ts.net`), port 5432 |
+| Database | `flightlog` |
+| User | `flight_media`, with the password you chose |
+
+Rules for that program:
+
+- Create tables in `media`, for example `media.item`, and link them with `flight_id integer REFERENCES public.flight ON DELETE SET NULL`. If you delete a flight in the app, its photos then stay and only lose their link. Without the `ON DELETE` part, a flight with photos could not be deleted any more.
+- Keep the photos and videos as files on the other machine, and only their path, time and caption in the database. Otherwise every backup contains all the videos. Back up these files separately.
+
+Every device in your Tailscale network can reach the port; the password keeps them out. To switch the access off, run `sudo tailscale serve --tcp=5432 off`.
+
 ## Everyday commands
 
 | | |
@@ -61,5 +87,7 @@ docker compose exec -T db createdb -U flightlog -T template0 flightlog
 docker compose exec -T db pg_restore -U flightlog -d flightlog --exit-on-error < flightlog-2027-01-01.dump
 docker compose start app
 ```
+
+A backup contains the tables in `media`, but no database users and passwords. On a new machine, start the app once before you restore, which creates the user `flight_media`, and then set its password again (see above).
 
 Keep a copy on another machine, and make one after every import.
