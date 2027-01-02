@@ -40,7 +40,7 @@ docker compose logs -f app
 
 - **This repository is public. Never commit real flight logs, database contents, dumps or `.env`**, and never use `git add -f`. The logs show where the owner was. Real logs belong in `samples/`, which git ignores. Tests use the made-up flight in `backend/tests/fixtures/`.
 - Never run `docker compose down -v`: it deletes the database. Never delete or reset the `db-data` volume.
-- Change the schema only with a new file in `db/migrations/`. `001_init.sql` may still be edited until the owner has imported real flights; ask if unsure.
+- Change the schema only with a new file in `db/migrations/`. Never edit one that exists: the database holds the owner's real flights, and each file runs only once.
 - Store times in UTC. Convert to the airport's local time only for display.
 - Say when a value is an estimate (`takeoff_source`, `landing_source`) or missing. A flight without a log has no times, aircraft or flown distance. Never fill a gap with a guess.
 - The app has no login. Do not change the default `127.0.0.1` binding or mount the Docker socket.

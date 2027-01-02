@@ -148,7 +148,7 @@ def test_flights_without_a_time_are_sorted_by_their_date(client):
 
 def test_the_airports_to_choose_from(client):
     airports = client.get("/api/airports").json()
-    assert len(airports) == 9058
+    assert len(airports) == 9059
     assert {"iata": "DUS", "name": "Düsseldorf Airport", "city": "Düsseldorf", "country": "DE"} in airports
 
 

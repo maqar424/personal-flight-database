@@ -10,7 +10,7 @@ def count(conn, table: str) -> int:
 
 def test_first_start_creates_the_tables_and_loads_the_airports(conn):
     assert count(conn, "flight") == 0
-    assert count(conn, "airport") == 9058
+    assert count(conn, "airport") == 9059
     assert conn.execute("SELECT name, city FROM airport WHERE iata = 'AAB'").fetchone() == (
         "Arrabury Airport",
         "Tanbar",
@@ -21,7 +21,21 @@ def test_second_start_changes_nothing(conn):
     before = conn.execute("SELECT * FROM schema_migrations ORDER BY name").fetchall()
     db.prepare()
     assert conn.execute("SELECT * FROM schema_migrations ORDER BY name").fetchall() == before
-    assert count(conn, "airport") == 9058
+    assert count(conn, "airport") == 9059
+
+
+def test_tegel_is_added_to_a_list_that_was_loaded_without_it(conn):
+    tegel = "SELECT * FROM airport WHERE iata = 'TXL'"
+    migration = (db.DB_FILES / "migrations" / "005_add_tegel.sql").read_bytes()
+    with conn.transaction(force_rollback=True):
+        from_the_list = conn.execute(tegel).fetchone()
+        conn.execute("DELETE FROM airport WHERE iata = 'TXL'")
+        conn.execute(migration)
+        assert conn.execute(tegel).fetchone() == from_the_list is not None
+        # In a new database the table must stay empty, or the list would not be loaded.
+        conn.execute("DELETE FROM airport")
+        conn.execute(migration)
+        assert count(conn, "airport") == 0
 
 
 def test_a_broken_migration_leaves_nothing_behind(conn, tmp_path, monkeypatch):

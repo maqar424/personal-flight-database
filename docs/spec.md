@@ -88,7 +88,7 @@ Installable, with a name, icons (192 px, 512 px, maskable) and a theme colour. T
 Each one ends with something that runs. Stop for review after each.
 
 1. **Skeleton.** `Dockerfile`, migrations and seed at startup, `/api/health`, an almost empty page.
-   *Check:* a fresh `docker compose up -d --build` becomes healthy. `flight` has 0 rows and `airport` 9,058. A second start changes nothing. After `docker compose down` and `up`, the data is still there.
+   *Check:* a fresh `docker compose up -d --build` becomes healthy. `flight` has 0 rows and `airport` 9,059. A second start changes nothing. After `docker compose down` and `up`, the data is still there.
 2. **Upload.** `POST /api/uploads` and the upload screen. Database tests start a throwaway PostgreSQL with `testcontainers`.
    *Check:* the fixtures give 2 flights. Uploading them again gives 2 duplicates and no new rows. A folder with 260 files goes through in one go.
 3. **Browse.** Flight list and flight page, including edit, delete and download.
