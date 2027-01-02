@@ -1,7 +1,6 @@
-import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   type Airport,
-  changeFlight,
   deleteFlight,
   fileUrl,
   type Flight,
@@ -9,14 +8,29 @@ import {
   getFlight,
   type TrackPoint,
 } from "./api";
+import { EditFlight } from "./FlightForm";
 import { FlightMap, type Line } from "./FlightMap";
-import { about, airTimeIsEstimate, clock, day, delay, distanceIsEstimate, duration, km, number, route } from "./format";
+import {
+  about,
+  airTimeIsEstimate,
+  clock,
+  countryName,
+  day,
+  delay,
+  distanceIsEstimate,
+  duration,
+  km,
+  number,
+  route,
+} from "./format";
 import { TrackCharts } from "./TrackCharts";
 
 const SILENCE_S = 900; // no signal for longer than this is a gap, not a straight line; the parser uses the same limit
 
+type Props = { flight: Flight; flights: Flight[]; onChange: () => Promise<void> };
+
 /** Shows what the flight list already knows at once, and the track and files as soon as they are loaded. */
-export function FlightPage({ flight, onChange }: { flight: Flight; onChange: () => Promise<void> }) {
+export function FlightPage({ flight, flights, onChange }: Props) {
   const [details, setDetails] = useState<FlightDetails>();
   const [error, setError] = useState<string>();
 
@@ -29,8 +43,11 @@ export function FlightPage({ flight, onChange }: { flight: Flight; onChange: () 
   const stretches = useMemo(() => details && split(details.track), [details]);
   const airports = useMemo(() => [origin, destination].filter((a) => a !== null), [origin, destination]);
   const lines = useMemo(
-    () => (details ? trackLines(details) : [{ points: flight.path.map(([lon, lat]) => [lat, lon]) } as Line]),
-    [details, flight.path],
+    () =>
+      details?.track.length
+        ? trackLines(details)
+        : [{ points: flight.path.map(([lon, lat]) => [lat, lon]), manual: !flight.real_data } as Line],
+    [details, flight.path, flight.real_data],
   );
 
   return (
@@ -41,6 +58,12 @@ export function FlightPage({ flight, onChange }: { flight: Flight; onChange: () 
       <div>{day(flight.date)}</div>
       <FlightMap lines={lines} airports={airports} label="Map of the flight" />
       {lines.some((line) => line.gap) && <p className="hint">Dashed: no positions were recorded there.</p>}
+      {!flight.real_data && (
+        <p className="hint">
+          Added by hand. The grey line is the shortest route between the airports, not the path that was flown. If you
+          find the log, <a href="#/upload">upload it</a>: it is added to this flight if the date and the airports match.
+        </p>
+      )}
 
       <div className="columns">
         <Facts title="Departure">
@@ -53,7 +76,8 @@ export function FlightPage({ flight, onChange }: { flight: Flight; onChange: () 
             standLabel="Left the stand"
           />
           <Fact name="Take-off">
-            {about(flight.takeoff_source === "first_point", clock(flight.takeoff, origin, flight.date))}
+            {flight.real_data &&
+              about(flight.takeoff_source === "first_point", clock(flight.takeoff, origin, flight.date))}
           </Fact>
         </Facts>
         <Facts title="Arrival">
@@ -66,41 +90,51 @@ export function FlightPage({ flight, onChange }: { flight: Flight; onChange: () 
             standLabel="At the stand"
           />
           <Fact name="Landing">
-            {about(flight.landing_source === "last_point", clock(flight.landing, destination, flight.date))}
+            {flight.real_data &&
+              about(flight.landing_source === "last_point", clock(flight.landing, destination, flight.date))}
           </Fact>
         </Facts>
         <Facts title="Flight">
           <Fact name="Airline">{flight.airline}</Fact>
           <Fact name="Callsign">{flight.callsign}</Fact>
-          <Fact name="Time in the air">{about(airTimeIsEstimate(flight), duration(flight.air_time_s))}</Fact>
+          <Fact name="Real flight data">{flight.real_data ? "yes" : "no"}</Fact>
+          <Fact name="Rimowa">{flight.rimowa ? "yes" : "no"}</Fact>
+          <Fact name="Time in the air">
+            {flight.real_data && about(airTimeIsEstimate(flight), duration(flight.air_time_s))}
+          </Fact>
           <Fact name="Stand to stand">{flight.block_time_s && duration(flight.block_time_s)}</Fact>
-          <Fact name="Distance flown">{about(distanceIsEstimate(flight), km(flight.flown_km))}</Fact>
+          <Fact name="Distance flown">
+            {flight.real_data && about(distanceIsEstimate(flight), km(flight.flown_km))}
+          </Fact>
           <Fact name="Direct distance">{flight.direct_km && km(flight.direct_km)}</Fact>
           <Fact name="Highest altitude">
-            {number(flight.max_altitude_ft)} ft ({number(flight.max_altitude_ft * 0.3048)} m)
+            {flight.real_data &&
+              `${number(flight.max_altitude_ft)} ft (${number(flight.max_altitude_ft * 0.3048)} m)`}
           </Fact>
         </Facts>
-        <Facts title="Aircraft">
-          <Fact name="Model">{aircraft?.model}</Fact>
-          <Fact name="Type">{aircraft?.type_code}</Fact>
-          <Fact name="Registration">{aircraft?.registration}</Fact>
-          <Fact name="Log from">{flight.log_source}</Fact>
-        </Facts>
+        {flight.real_data && (
+          <Facts title="Aircraft">
+            <Fact name="Model">{aircraft?.model}</Fact>
+            <Fact name="Type">{aircraft?.type_code}</Fact>
+            <Fact name="Registration">{aircraft?.registration}</Fact>
+            <Fact name="Log from">{flight.log_source}</Fact>
+          </Facts>
+        )}
       </div>
-      <Incomplete flight={flight} />
+      {flight.real_data && <Incomplete flight={flight} />}
 
-      {error && <p className="error">The track and the files could not be loaded. {error}</p>}
-      {stretches && (
+      {error && flight.real_data && <p className="error">The track and the files could not be loaded. {error}</p>}
+      {flight.real_data && !!stretches?.length && (
         <>
           <h2>Altitude and speed</h2>
           <TrackCharts stretches={stretches} takeoff={Date.parse(flight.takeoff) / 1000} />
         </>
       )}
 
-      <h2>Seat and notes</h2>
-      <SeatAndNotes flight={flight} onChange={onChange} />
+      <h2>Rimowa, seat and notes</h2>
+      <EditFlight flight={flight} flights={flights} onChange={onChange} />
 
-      {details && (
+      {!!details?.files.length && (
         <>
           <h2>Files</h2>
           <ul>
@@ -140,12 +174,11 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 }
 
 function AirportName({ airport }: { airport: Airport }) {
-  const country = airport.country && new Intl.DisplayNames("en", { type: "region" }).of(airport.country);
   return (
     <>
       {airport.name ?? airport.iata}
       <br />
-      <span className="hint">{[airport.city, country].filter(Boolean).join(", ")}</span>
+      <span className="hint">{[airport.city, countryName(airport.country)].filter(Boolean).join(", ")}</span>
     </>
   );
 }
@@ -184,44 +217,11 @@ function Incomplete({ flight }: { flight: Flight }) {
   );
 }
 
-function SeatAndNotes({ flight, onChange }: { flight: Flight; onChange: () => Promise<void> }) {
-  const [message, setMessage] = useState<{ text: string; failed?: boolean }>();
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    try {
-      await changeFlight(flight.id, { seat: String(form.get("seat")), notes: String(form.get("notes")) });
-      await onChange();
-      setMessage({ text: "Saved." });
-    } catch (error) {
-      setMessage({ text: `Not saved. ${(error as Error).message}`, failed: true });
-    }
-  }
-
-  return (
-    <form onSubmit={onSubmit} onChange={() => setMessage(undefined)}>
-      <label>
-        Seat
-        <input name="seat" defaultValue={flight.seat ?? ""} size={6} autoComplete="off" />
-      </label>
-      <label>
-        Notes
-        <textarea name="notes" defaultValue={flight.notes ?? ""} rows={3} />
-      </label>
-      <button>Save</button>{" "}
-      <span role="status" className={message?.failed ? "error" : undefined}>
-        {message?.text}
-      </span>
-    </form>
-  );
-}
-
 function Delete({ flight, onChange }: { flight: Flight; onChange: () => Promise<void> }) {
   const [error, setError] = useState<string>();
 
   async function onClick() {
-    const name = `${flight.flight_number ?? flight.callsign}, ${route(flight)}, ${day(flight.date)}`;
+    const name = [flight.flight_number ?? flight.callsign, route(flight), day(flight.date)].filter(Boolean).join(", ");
     if (!confirm(`Delete this flight with its track, notes and files?\n\n${name}\n\nThis cannot be undone.`)) return;
     try {
       await deleteFlight(flight.id);

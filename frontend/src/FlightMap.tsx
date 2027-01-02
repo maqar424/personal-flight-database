@@ -4,9 +4,12 @@ import { useEffect, useRef } from "react";
 import type { Airport } from "./api";
 import { placeName } from "./format";
 
-export type Line = { points: [lat: number, lon: number][]; gap?: boolean };
+export type Line = { points: [lat: number, lon: number][]; gap?: boolean; manual?: boolean };
 
-/** Paths and airports on OpenStreetMap. A `gap` is a stretch without any positions and is drawn dashed. */
+/**
+ * Paths and airports on OpenStreetMap. A `gap` is a stretch without any positions and is drawn dashed.
+ * A `manual` line is the shortest route of a flight without a log and is drawn in grey.
+ */
 export function FlightMap({ lines, airports, label }: { lines: Line[]; airports: Airport[]; label: string }) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map>(null);
@@ -29,9 +32,11 @@ export function FlightMap({ lines, airports, label }: { lines: Line[]; airports:
     const unwrapped = lines.map((line) => ({ ...line, points: unwrap(line.points) }));
     // The background repeats every 360° when it is moved sideways, so everything on it has to repeat as well.
     for (const shift of [0, -360, 360]) {
-      for (const { points, gap } of unwrapped) {
+      for (const { points, gap, manual } of unwrapped) {
         const line = points.map(([lat, lon]) => L.latLng(lat, lon + shift));
-        L.polyline(line, { className: gap ? "path gap" : "path", interactive: false }).addTo(layer);
+        const className = ["path", gap && "gap", manual && "manual"].filter(Boolean).join(" ");
+        // Leaflet leaves out points to draw faster; on a long arc one can see that.
+        L.polyline(line, { className, interactive: false, smoothFactor: manual ? 0.2 : 1 }).addTo(layer);
         if (!shift) bounds.extend(L.latLngBounds(line));
       }
       for (const airport of airports) {

@@ -25,6 +25,7 @@ class FlightFiles:
     flight_id: int
     flight: str  # the stored file name without its ending, e.g. 2030-05-01_XX123_DUS-MUC
     files: list[str]
+    was_manual: bool = False  # the log was added to a flight that had been entered by hand
 
 
 @dataclass
@@ -51,12 +52,13 @@ def import_files(files: Iterable[tuple[str, bytes]]) -> UploadResult:
         for item in [*logs.pairs, *logs.lone_csvs]:
             uploaded = _uploaded_files(item)
             try:
+                was_manual = False
                 with conn.transaction():
                     flight_id = _find_flight(conn, item)
                     if flight_id is None:
                         if isinstance(item, LoneCsv):
                             raise LogError(KML_MISSING)
-                        flight_id = _insert_flight(conn, item.header, item.points)
+                        flight_id, was_manual = _store_flight(conn, item.header, item.points)
                     flight, new = _add_files(conn, flight_id, item, uploaded)
             except LogError as exc:
                 result.errors += [FileError(name, str(exc)) for name, _ in uploaded.values()]
@@ -68,7 +70,7 @@ def import_files(files: Iterable[tuple[str, bytes]]) -> UploadResult:
                 for target, kinds in ((result.added, new), (result.duplicates, uploaded.keys() - new)):
                     if kinds:
                         names = [name for kind, (name, _) in uploaded.items() if kind in kinds]
-                        target.append(FlightFiles(flight_id, flight, names))
+                        target.append(FlightFiles(flight_id, flight, names, was_manual))
     return result
 
 
@@ -119,7 +121,8 @@ def _stored_name(conn: psycopg.Connection, flight_id: int, header: Header) -> st
     return parser.file_name(header, takeoff, timezone, "kml").rpartition(".")[0]
 
 
-def _insert_flight(conn: psycopg.Connection, header: Header, points: list[Point]) -> int:
+def _store_flight(conn: psycopg.Connection, header: Header, points: list[Point]) -> tuple[int, bool]:
+    """Return the id, and whether the flight had been entered by hand. Then it keeps its id, seat, notes and Rimowa."""
     _add_airport(conn, header.origin, header.origin_city)
     _add_airport(conn, header.destination, header.destination_city)
     if header.registration:
@@ -136,7 +139,12 @@ def _insert_flight(conn: psycopg.Connection, header: Header, points: list[Point]
 
     times = parser.flight_times(header, points)
     path = parser.simplify(parser.without_teleports(points))
+    [date] = conn.execute(
+        "SELECT (%s AT TIME ZONE coalesce((SELECT timezone FROM airport WHERE iata = %s), 'UTC'))::date",
+        (times.takeoff, header.origin),
+    ).fetchone()
     values = {
+        "date": date,
         "callsign": header.callsign,
         "flight_number": header.flight_number,
         "airline": header.airline,
@@ -160,20 +168,24 @@ def _insert_flight(conn: psycopg.Connection, header: Header, points: list[Point]
         "path": Jsonb([[p.lon, p.lat] for p in path]),
         "log_source": header.source,
     }
-    [flight_id] = conn.execute(
-        psycopg.sql.SQL("INSERT INTO flight ({}) VALUES ({}) RETURNING id").format(
-            psycopg.sql.SQL(", ").join(map(psycopg.sql.Identifier, values)),
-            psycopg.sql.SQL(", ").join(map(psycopg.sql.Placeholder, values)),
-        ),
-        values,
-    ).fetchone()
+    manual = conn.execute(
+        "SELECT id FROM flight WHERE NOT real_data AND date = %s AND origin = %s AND destination = %s",
+        (date, header.origin, header.destination),
+    ).fetchall()
+    was_manual = len(manual) == 1  # with two of them, nobody can say which one it is
+    if was_manual:
+        [[flight_id]] = manual
+        # What the log does not know stays as it was typed in.
+        db.update(conn, "flight", flight_id, {k: v for k, v in values.items() if v is not None})
+    else:
+        flight_id = db.insert(conn, "flight", values)
     with (
         conn.cursor() as cur,
         cur.copy("COPY track_point (flight_id, ts, lat, lon, altitude_ft, speed_kt, heading) FROM STDIN") as copy,
     ):
         for p in points:
             copy.write_row((flight_id, _utc(p.ts), p.lat, p.lon, p.altitude_ft, p.speed_kt, p.heading))
-    return flight_id
+    return flight_id, was_manual
 
 
 def _add_airport(conn: psycopg.Connection, code: str | None, city: str | None) -> None:

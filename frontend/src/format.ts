@@ -38,14 +38,22 @@ export function delay(actual: string, scheduled: string) {
 
 export const placeName = (airport: Airport) => airport.city ?? airport.name ?? airport.iata;
 
+export const countryName = (code: string | null) =>
+  code && new Intl.DisplayNames("en", { type: "region" }).of(code);
+
+/** Lower case and without accents, so that "dusseldorf" finds "Düsseldorf". */
+export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
 export const route = (flight: Flight) => `${flight.origin?.iata ?? "?"} → ${flight.destination?.iata ?? "?"}`;
 
 /** Some logs start or end in mid-air. Then the time in the air is too short, unless the log also names the real time. */
 export const airTimeIsEstimate = (flight: Flight) =>
   flight.takeoff_source === "first_point" || flight.landing_source === "last_point";
 
-/** The distance is always missing the part that has no positions. */
+/** The distance is always missing the part that has no positions. Without a log, only the direct distance is known. */
 export const distanceIsEstimate = (flight: Flight) =>
   flight.takeoff_source !== "track" || flight.landing_source !== "track";
+
+export const distance = (flight: Flight) => flight.flown_km ?? flight.direct_km ?? 0;
 
 export const about = (isEstimate: boolean, text: string) => (isEstimate ? `about ${text}` : text);

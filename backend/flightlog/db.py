@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
 
 DB_FILES = Path(__file__).parents[2] / "db"
 
@@ -13,6 +14,25 @@ log = logging.getLogger(__name__)
 def connect(**options) -> psycopg.Connection:
     """Open a connection. Host, user and password come from the PG* environment variables."""
     return psycopg.connect(connect_timeout=5, **options)
+
+
+def insert(conn: psycopg.Connection, table: str, values: dict[str, object]) -> int:
+    """Add a row and return its id. The keys of `values` are column names."""
+    query = sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING id").format(
+        sql.Identifier(table),
+        sql.SQL(", ").join(map(sql.Identifier, values)),
+        sql.SQL(", ").join(map(sql.Placeholder, values)),
+    )
+    return conn.execute(query, values).fetchone()[0]
+
+
+def update(conn: psycopg.Connection, table: str, row_id: int, values: dict[str, object]) -> None:
+    """Change some columns of a row. The keys of `values` are column names."""
+    columns = [sql.SQL("{} = {}").format(sql.Identifier(name), sql.Placeholder(name)) for name in values]
+    query = sql.SQL("UPDATE {} SET {} WHERE id = {}").format(
+        sql.Identifier(table), sql.SQL(", ").join(columns), sql.Literal(row_id)
+    )
+    conn.execute(query, values)
 
 
 def prepare() -> None:

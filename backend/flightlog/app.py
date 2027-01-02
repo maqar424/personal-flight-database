@@ -1,7 +1,9 @@
 """The web app: the API under /api, and the built frontend for everything else."""
 
 import logging
+import re
 from contextlib import asynccontextmanager
+from datetime import date as Date
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -10,7 +12,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, 
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from flightlog import db, flights, importer
 
@@ -51,17 +53,56 @@ def upload(files: list[UploadFile]) -> importer.UploadResult:
     return importer.import_files((f.filename, f.file.read()) for f in files)
 
 
+AirportCode = Annotated[str, Field(pattern="^[A-Z0-9]{3}$")]
+# Written as in the logs: "xx 123" becomes "XX123".
+FlightNumber = Annotated[str, AfterValidator(lambda text: re.sub(r"\s", "", text).upper())]
+
+
 class Changes(BaseModel):
     """What the owner can edit. Anything else in the request is an error."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     seat: str | None = None
     notes: str | None = None
+    rimowa: bool = False
+    # These only for a flight without a log.
+    date: Date = None
+    origin: AirportCode = None
+    destination: AirportCode = None
+    flight_number: FlightNumber | None = None
+    airline: str | None = None
+
+    def values(self) -> dict[str, object]:
+        """Only the fields that were sent; an empty text clears the field."""
+        return {k: None if v == "" else v for k, v in self.model_dump(exclude_unset=True).items()}
+
+
+class NewFlight(Changes):
+    """A flight without a log."""
+
+    date: Date
+    origin: AirportCode
+    destination: AirportCode
+
+
+@app.exception_handler(flights.NotAllowed)
+def not_allowed(_: Request, exc: flights.NotAllowed) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=422)
+
+
+@app.get("/api/airports")
+def list_airports() -> list[dict]:
+    return flights.all_airports()
 
 
 @app.get("/api/flights")
 def list_flights() -> list[dict]:
     return flights.all_flights()
+
+
+@app.post("/api/flights", status_code=201)
+def add_flight(flight: NewFlight) -> dict[str, int]:
+    return {"id": flights.add(flight.values())}
 
 
 @app.get("/api/flights/{flight_id}")
@@ -71,8 +112,7 @@ def get_flight(flight_id: int) -> dict:
 
 @app.patch("/api/flights/{flight_id}", status_code=204)
 def change_flight(flight_id: int, changes: Changes) -> None:
-    # Only the fields that were sent; an empty text clears the field.
-    found(flights.change(flight_id, {k: v or None for k, v in changes.model_dump(exclude_unset=True).items()}))
+    found(flights.change(flight_id, changes.values()))
 
 
 @app.delete("/api/flights/{flight_id}", status_code=204)

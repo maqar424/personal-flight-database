@@ -6,6 +6,7 @@
   --line: light-dark(#e7e7e7, #303030);
   --axis: light-dark(#c2c2c2, #474747);
   --series: light-dark(#257de0, #338ced);
+  --manual: light-dark(#6f6f6f, #a8a8a8);
   --link: light-dark(#1b64be, #84b9f3);
   --error: light-dark(#b3261e, #ff9d94);
   background: var(--surface);
@@ -135,6 +136,97 @@ form textarea {
   width: 40rem;
 }
 
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  cursor: pointer;
+}
+
+form .check {
+  color: var(--ink);
+}
+
+input[type="checkbox"] {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--series);
+}
+
+input[role="switch"] {
+  appearance: none;
+  position: relative;
+  width: 2.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--axis);
+  cursor: pointer;
+}
+
+input[role="switch"]:checked {
+  background: var(--series);
+}
+
+input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  inset: 0.15rem auto 0.15rem 0.15rem;
+  width: 0.95rem;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: translate 0.15s;
+}
+
+input[role="switch"]:checked::before {
+  translate: 1rem;
+}
+
+.airport-field {
+  position: relative;
+  max-width: 24rem;
+}
+
+.airport-field input {
+  width: 100%;
+}
+
+.airport-field ul {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  left: 0;
+  margin-top: -0.5rem;
+  border: 1px solid var(--axis);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.airport-field li {
+  padding: 0.4rem 0.75rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.airport-field li:first-child {
+  border-top: 0;
+}
+
+.airport-field li:hover,
+.airport-field [aria-selected="true"] {
+  background: var(--line);
+}
+
+.added {
+  margin-top: 1rem;
+}
+
 /* Upload */
 
 .drop {
@@ -186,11 +278,29 @@ form textarea {
 }
 
 .flights li {
+  display: flex;
   padding: 0;
+}
+
+.rimowa {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 4rem;
+  cursor: pointer;
+}
+
+.rimowa .hint,
+.rimowa .error {
+  font-size: 0.75rem;
 }
 
 .flights a {
   display: grid;
+  flex: 1;
+  min-width: 0;
   grid-template: "date number" "route route" "airline duration" "aircraft duration" / 1fr auto;
   gap: 0 1rem;
   padding: 0.6rem 0.25rem;
@@ -236,6 +346,11 @@ form textarea {
   }
   .number {
     text-align: left;
+  }
+  .rimowa {
+    flex-direction: row;
+    gap: 0.35rem;
+    width: 6.5rem;
   }
   .duration {
     align-self: auto;
@@ -364,6 +479,14 @@ dd {
   white-space: nowrap;
 }
 
+.unknown {
+  color: var(--muted);
+}
+
+.unknown .bar {
+  background: var(--axis);
+}
+
 .ranking .bar {
   grid-column: 1 / -1;
   height: 0.4rem;
@@ -390,6 +513,15 @@ summary {
 .map .path {
   stroke: light-dark(#1757ac, #84b9f3);
   stroke-width: 2.5;
+}
+
+.map .manual {
+  stroke: var(--manual);
+}
+
+.swatch {
+  width: 1.5rem;
+  border-top: 3px solid var(--manual);
 }
 
 .map .gap {

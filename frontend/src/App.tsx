@@ -19,6 +19,7 @@ export function App() {
   const [offline, setOffline] = useState(false);
   const [view, setView] = useState(INITIAL_VIEW); // these two are kept here so that they survive looking at a flight
   const [year, setYear] = useState("");
+  const [showManual, setShowManual] = useState(true);
 
   const reload = useCallback(async () => {
     isServerReachable().then((reachable) => setOffline(!reachable));
@@ -45,7 +46,7 @@ export function App() {
   }, [offline, reload]);
 
   function content() {
-    if (screen === "upload") return <Upload offline={offline} onAdded={reload} />;
+    if (screen === "upload") return <Upload flights={flights ?? []} offline={offline} onChange={reload} />;
     if (!flights) {
       if (!error) return <p role="status">Loading …</p>;
       return (
@@ -58,20 +59,33 @@ export function App() {
     if (screen === "flights" && id) {
       const flight = flights.find((f) => f.id === Number(id));
       if (!flight) return <p>There is no such flight.</p>;
-      return <FlightPage key={flight.id} flight={flight} onChange={reload} />;
+      return <FlightPage key={flight.id} flight={flight} flights={flights} onChange={reload} />;
     }
     if (!flights.length) {
       return (
         <>
           <h1>No flights yet</h1>
           <p>
-            <a href="#/upload">Upload your Flightradar24 logs</a> to see them here.
+            <a href="#/upload">Upload your Flightradar24 logs</a>, or add flights by hand there, to see them here.
           </p>
         </>
       );
     }
-    if (screen === "flights") return <FlightList flights={flights} view={view} onView={setView} />;
-    return <Overview flights={flights} year={year} onYear={setYear} />;
+    if (screen === "flights") {
+      return <FlightList flights={flights} view={view} offline={offline} onView={setView} onChange={reload} />;
+    }
+    const settings = { year, onYear: setYear, showManual, onShowManual: setShowManual };
+    if (screen !== "rimowa") return <Overview title="Overview" flights={flights} {...settings} />;
+    const withRimowa = flights.filter((f) => f.rimowa);
+    if (withRimowa.length) return <Overview title="Rimowa" flights={withRimowa} {...settings} />;
+    return (
+      <>
+        <h1>Rimowa</h1>
+        <p>
+          No flight with the Rimowa yet. Tick the box next to a flight in the <a href="#/flights">flight list</a>.
+        </p>
+      </>
+    );
   }
 
   const link = (to: string, label: string) => (
@@ -84,6 +98,7 @@ export function App() {
       <nav>
         {link("", "Overview")}
         {link("flights", "Flights")}
+        {link("rimowa", "Rimowa")}
         {link("upload", "Upload")}
       </nav>
       <main>

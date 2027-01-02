@@ -1,8 +1,8 @@
 # Personal flight log
 
-Stores Flightradar24 logs of my own flights in PostgreSQL and shows them in a web app that can be installed on a phone.
+Stores Flightradar24 logs of my own flights in PostgreSQL, and flights without a log that are added by hand, and shows them in a web app that can be installed on a phone.
 
-> **Status:** all five milestones in [docs/spec.md](docs/spec.md) are built. Not yet tried on a real phone.
+> **Status:** all six milestones in [docs/spec.md](docs/spec.md) are built. Not yet tried on a real phone.
 
 ## Install
 

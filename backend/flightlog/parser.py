@@ -320,6 +320,14 @@ def direct_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return Geodesic.WGS84.Inverse(lat1, lon1, lat2, lon2)["s12"] / 1000
 
 
+def shortest_route(lat1: float, lon1: float, lat2: float, lon2: float) -> list[list[float]]:
+    """The line that `direct_km` measures, as [lon, lat] every 100 km at most. On a map it looks like an arc."""
+    line = Geodesic.WGS84.InverseLine(lat1, lon1, lat2, lon2)
+    steps = max(1, math.ceil(line.s13 / 100_000))
+    places = [line.Position(line.s13 * i / steps) for i in range(steps + 1)]
+    return [[round(p["lon2"], 4), round(p["lat2"], 4)] for p in places]
+
+
 def simplify(points: list[Point], tolerance_deg: float = 0.02) -> list[Point]:
     """Douglas-Peucker, for drawing on a map."""
     keep, stack = {0, len(points) - 1}, [(0, len(points) - 1)]

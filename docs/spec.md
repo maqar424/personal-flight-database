@@ -21,8 +21,10 @@ Run it as a non-root user. Build in stages: `npm run build` first, then a slim P
 | `GET /api/health` | 200 if the database answers, else 503 |
 | `POST /api/uploads` | Multipart field `files`, many files. Returns `added` and `duplicates` (one entry per flight, naming its files) and `errors` (one entry per file, with the reason). Every file appears once. |
 | `GET /api/flights` | All flights with airports, aircraft and `path` |
+| `POST /api/flights` | Add a flight without a log: `date`, `origin` and `destination`, optionally `flight_number`, `airline`, `seat`, `notes` and `rimowa`. Returns its `id` |
+| `GET /api/airports` | Code, name, city and country of all airports, to choose from |
 | `GET /api/flights/{id}` | One flight with its files, all its track points, and the times of those whose position is a GPS error |
-| `PATCH /api/flights/{id}` | Change `seat` and `notes` only |
+| `PATCH /api/flights/{id}` | Change `seat`, `notes` and `rimowa`; without a log also everything else that was typed in |
 | `DELETE /api/flights/{id}` | Delete a flight with its track and files |
 | `GET /api/flights/{id}/files/{kind}` | The stored file (`csv` or `kml`), downloaded under its stored name |
 
@@ -33,6 +35,7 @@ Run it as a non-root user. Build in stages: `npm run build` first, then a slim P
 - Store both files unchanged, but under the name from `parser.file_name`: date, flight number and route, such as `2030-05-01_XX123_DUS-MUC.kml`. The uploaded name is not stored. Only the result of the upload shows it, so the owner can tell which file is meant.
 - An airport that is not in the list is added with its code and city, and without a name, position or time zone. A flight whose log has no three-character airport code is refused.
 - If a flight already exists and the upload brings a file it lacks (the CSV, say), add that file. This also applies to a CSV that arrives alone.
+- If there is no such flight, but exactly one flight was added by hand for the same date, origin and destination, the log fills in that one. It keeps its `id`, seat, notes and Rimowa; for everything else the log wins where it has a value. With two of them, nobody can say which one it is, so the log becomes a new flight.
 - Allow at least 300 MB per request.
 - Refuse changes that another website sends through the owner's browser (`Sec-Fetch-Site`).
 
@@ -42,17 +45,27 @@ Run it as a non-root user. Build in stages: `npm run build` first, then a slim P
 
 A separate program on another machine adds photos and videos to flights. It connects to the database directly, over Tailscale, as the user `flight_media`. It may read `flight`, `airport`, `aircraft` and `track_point`, and it creates its own tables in the schema `media`, linked to `flight`. It can change nothing else. This app does not use `media`.
 
+## Flights without a log
+
+They are added by hand on the upload screen. Only the date (local, at the origin) and both airports are required. From the airports come `direct_km` and `path`, here the shortest route instead of a track. Everything that only a log can tell stays empty; nothing is guessed.
+
+`real_data` says whether a flight has a log. The database works it out itself, and a rule on the table refuses a flight with only half of the log's facts.
+
 ## Screens
 
 Works on a phone (360 px wide) and on a desktop. Light and dark follow the system.
 
 **Overview**: number of flights, hours in the air, distance flown, airports, countries, aircraft; a map of all paths; flights per year; the most frequent airlines, airports, routes and aircraft types; longest and shortest flight. A year filter applies to everything on the screen.
 
-**Flights**: a list, newest first, with date, flight number, route, airline, aircraft and time in the air. Search and sort.
+Flights without a log count in all numbers, with their direct distance, and the total is then marked with "about". Where a value is missing, the rankings show "Unknown". On the map they are grey, and a switch hides them there, but not in the numbers.
+
+**Rimowa**: the same screen as the overview, only for the flights with the Rimowa suitcase.
+
+**Flights**: a list, newest first, with date, flight number, route, airline, aircraft and time in the air. Search and sort. A box next to each flight says whether the Rimowa was there and saves at once.
 
 **Flight**: the path on a map, altitude and speed over time, all facts, seat and notes (editable), download links for both files, labelled with their stored names, delete with a confirmation. Mark estimated times with "about" and leave missing ones out. Show the delay only if both times exist.
 
-**Upload**: drop files or a whole folder, or choose files, or choose a folder. Then show what was added, what was already there and what failed, with the reason next to each file name.
+**Upload**: drop files or a whole folder, or choose files, or choose a folder. Then show what was added, what was already there and what failed, with the reason next to each file name. Below that, a form to add a flight by hand. It asks before it adds a second flight with the same date and airports.
 
 An empty database shows a short invitation to upload, not empty charts.
 
@@ -85,9 +98,11 @@ Each one ends with something that runs. Stop for review after each.
 5. **PWA.** Manifest, icons, service worker.
    *Check:* installs on Android over the Tailscale address, and opens in flight mode with the last known flights. Back up and restore once with the commands in `README.md`.
 
+6. **Flights by hand, and Rimowa.** The form, the grey lines with their switch, the Rimowa field and its tab.
+   *Check:* a flight added by hand becomes a real one when its log is uploaded, and keeps seat, notes and Rimowa.
+
 ## Later, not now
 
-- Flights without a log, typed in by hand
 - Countries flown over (PostGIS and country borders)
 - Recalculating all flights from the stored files after a parser change
 - Sharing files to the app from the phone's share menu

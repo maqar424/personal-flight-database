@@ -11,15 +11,28 @@ export type Airport = {
   timezone: string | null;
 };
 
+export type AirportChoice = Pick<Airport, "iata" | "name" | "city" | "country">;
+
 export type Aircraft = { registration: string; type_code: string | null; model: string | null };
 
-/** Times are UTC instants. What the log does not say is null. */
-export type Flight = {
-  id: number;
+/** What every log contains. */
+type LogFacts = {
   callsign: string;
+  log_source: string;
+  takeoff: string;
+  landing: string;
+  takeoff_source: "track" | "header" | "first_point";
+  landing_source: "track" | "header" | "last_point";
+  air_time_s: number;
+  flown_km: number;
+  max_altitude_ft: number;
+};
+
+type Facts = {
+  id: number;
+  rimowa: boolean;
   flight_number: string | null;
   airline: string | null;
-  log_source: string;
   date: string; // local date at the origin, YYYY-MM-DD
   origin: Airport | null;
   destination: Airport | null;
@@ -28,18 +41,29 @@ export type Flight = {
   scheduled_arrival: string | null;
   off_block: string | null;
   on_block: string | null;
-  takeoff: string;
-  landing: string;
-  takeoff_source: "track" | "header" | "first_point";
-  landing_source: "track" | "header" | "last_point";
-  air_time_s: number;
   block_time_s: number | null;
-  flown_km: number;
   direct_km: number | null;
-  max_altitude_ft: number;
   seat: string | null;
   notes: string | null;
-  path: [lon: number, lat: number][];
+  path: [lon: number, lat: number][]; // the simplified track, or the shortest route if there is no log
+};
+
+export type RealFlight = Facts & LogFacts & { real_data: true };
+type ManualFlight = Facts & { [K in keyof LogFacts]: null } & { real_data: false };
+
+/** With a log, or added by hand without one. Times are UTC instants. What is not known is null. */
+export type Flight = RealFlight | ManualFlight;
+
+/** What can be typed in. The date, the airports, the number and the airline only for a flight without a log. */
+export type FlightValues = {
+  date?: string;
+  origin?: string;
+  destination?: string;
+  flight_number?: string;
+  airline?: string;
+  seat?: string;
+  notes?: string;
+  rimowa?: boolean;
 };
 
 export type TrackPoint = [ts: number, lat: number, lon: number, altitudeFt: number, speedKt: number, heading: number];
@@ -50,7 +74,7 @@ export type FlightDetails = Flight & {
   gps_errors: number[]; // times of the points whose position is impossible
 };
 
-export type FlightFiles = { flight_id: number; flight: string; files: string[] };
+export type FlightFiles = { flight_id: number; flight: string; files: string[]; was_manual: boolean };
 export type UploadResult = {
   added: FlightFiles[];
   duplicates: FlightFiles[];
@@ -70,8 +94,12 @@ export const isServerReachable = () =>
 
 export const getFlight = async (id: number): Promise<FlightDetails> => (await call("GET", `/api/flights/${id}`)).json();
 
-export const changeFlight = (id: number, changes: { seat: string; notes: string }) =>
-  call("PATCH", `/api/flights/${id}`, changes);
+export const getAirports = async (): Promise<AirportChoice[]> => (await call("GET", "/api/airports")).json();
+
+export const addFlight = async (values: FlightValues): Promise<{ id: number }> =>
+  (await call("POST", "/api/flights", values)).json();
+
+export const changeFlight = (id: number, changes: FlightValues) => call("PATCH", `/api/flights/${id}`, changes);
 
 export const deleteFlight = (id: number) => call("DELETE", `/api/flights/${id}`);
 

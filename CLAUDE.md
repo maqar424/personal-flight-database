@@ -12,13 +12,13 @@ Read `docs/spec.md` before building anything: it has the screens, the API and th
 - `compose.yaml` and `Dockerfile`: the two services, both with a health check.
 - `backend/flightlog/db.py`: the connection, and the migrations and airport list at startup.
 - `backend/flightlog/importer.py`: stores uploaded logs, one transaction per flight.
-- `backend/flightlog/flights.py`: reads, changes and deletes stored flights.
+- `backend/flightlog/flights.py`: reads, changes and deletes stored flights, and adds flights by hand (without a log; `real_data` is then false).
 - `backend/flightlog/app.py`: the web app: the API and the built frontend.
-- `frontend/`: the overview, the flight list, the flight page and the upload screen. The overview counts in the browser, from `GET /api/flights`. The part of the address after `#` says which one is open.
+- `frontend/`: the overview, the flight list, the flight page, the Rimowa tab (the overview for some of the flights) and the upload screen with the form for flights by hand. The overview counts in the browser, from `GET /api/flights`. The part of the address after `#` says which one is open.
 - `docs/media-program-guide.md`: for the separate media program: how to use this database. Update it when a migration changes a table that program can read.
 - `frontend/vite.config.ts`: the web app manifest and the service worker, which keeps the app and the last flight list for offline use.
 
-All five milestones are built. Still open: installing it on an Android phone over the Tailscale address.
+All six milestones are built. Still open: installing it on an Android phone over the Tailscale address.
 
 ## Stack
 
@@ -42,7 +42,7 @@ docker compose logs -f app
 - Never run `docker compose down -v`: it deletes the database. Never delete or reset the `db-data` volume.
 - Change the schema only with a new file in `db/migrations/`. `001_init.sql` may still be edited until the owner has imported real flights; ask if unsure.
 - Store times in UTC. Convert to the airport's local time only for display.
-- Say when a value is an estimate (`takeoff_source`, `landing_source`) or missing. Never fill a gap with a guess.
+- Say when a value is an estimate (`takeoff_source`, `landing_source`) or missing. A flight without a log has no times, aircraft or flown distance. Never fill a gap with a guess.
 - The app has no login. Do not change the default `127.0.0.1` binding or mount the Docker socket.
 - The database port is published on `127.0.0.1` only, and Tailscale Serve passes it on to the owner's devices. Never bind it to another address.
 - The schema `media` and its tables belong to a separate program on another machine, which logs in as `flight_media` (see `README.md`). Do not change them here, and do not give that user more rights without asking.

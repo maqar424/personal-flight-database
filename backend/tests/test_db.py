@@ -37,9 +37,9 @@ def test_a_broken_migration_leaves_nothing_behind(conn, tmp_path, monkeypatch):
 def test_the_media_user_can_link_to_flights_but_not_change_them(conn):
     with conn.transaction(force_rollback=True):
         conn.execute("""
-            INSERT INTO flight (callsign, first_seen, takeoff, landing, takeoff_source, landing_source,
+            INSERT INTO flight (date, callsign, first_seen, takeoff, landing, takeoff_source, landing_source,
                                 flown_km, max_altitude_ft, path, log_source)
-            VALUES ('XXX1', '2030-05-01 10:00Z', '2030-05-01 10:00Z', '2030-05-01 11:00Z', 'track', 'track',
+            VALUES ('2030-05-01', 'XXX1', '2030-05-01 10:00Z', '2030-05-01 10:00Z', '2030-05-01 11:00Z', 'track', 'track',
                     500, 30000, '[]', 'test')
         """)
         conn.execute("SET LOCAL ROLE flight_media")

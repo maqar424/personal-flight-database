@@ -1,6 +1,7 @@
 import { type ChangeEvent, type DragEvent, useState } from "react";
-import { type FlightFiles, type UploadResult, upload } from "./api";
+import { type Flight, type FlightFiles, type UploadResult, upload } from "./api";
 import { type Chosen, fromDrop, fromInput } from "./files";
+import { AddManually } from "./FlightForm";
 import { plural } from "./format";
 
 type State =
@@ -9,7 +10,9 @@ type State =
   | { step: "done"; result: UploadResult }
   | { step: "failed"; reason: string };
 
-export function Upload({ offline, onAdded }: { offline: boolean; onAdded: () => void }) {
+type Props = { flights: Flight[]; offline: boolean; onChange: () => Promise<void> };
+
+export function Upload({ flights, offline, onChange }: Props) {
   const [state, setState] = useState<State>({ step: "idle" });
   const [over, setOver] = useState(false);
   const disabled = offline || state.step === "sending";
@@ -22,7 +25,7 @@ export function Upload({ offline, onAdded }: { offline: boolean; onAdded: () => 
       setState({ step: "sending", count, share: 0 });
       const result = await upload(files, (share) => setState({ step: "sending", count, share }));
       setState({ step: "done", result });
-      if (result.added.length) onAdded();
+      if (result.added.length) await onChange();
     } catch (error) {
       setState({ step: "failed", reason: error instanceof Error ? error.message : String(error) });
     }
@@ -71,6 +74,7 @@ export function Upload({ offline, onAdded }: { offline: boolean; onAdded: () => 
         {state.step === "failed" && <p className="error">{state.reason}</p>}
         {state.step === "done" && <Result {...state.result} />}
       </div>
+      <AddManually flights={flights} offline={offline} onChange={onChange} />
     </>
   );
 }
@@ -121,11 +125,14 @@ function Flights({ title, flights }: { title: string; flights: FlightFiles[] }) 
         {title}: {plural(flights.length, "flight")}
       </h2>
       <ul>
-        {flights.map(({ flight_id, flight, files }, i) => (
+        {flights.map(({ flight_id, flight, files, was_manual }, i) => (
           <li key={i}>
             <a href={`#/flights/${flight_id}`}>{flight.replaceAll("_", " ")}</a>
             <br />
-            <span className="hint">{files.join(", ")}</span>
+            <span className="hint">
+              {files.join(", ")}
+              {was_manual && ". Added to the flight you had entered by hand."}
+            </span>
           </li>
         ))}
       </ul>

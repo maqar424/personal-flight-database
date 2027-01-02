@@ -1,16 +1,21 @@
-import type { Flight } from "./api";
-import { about, airTimeIsEstimate, day, duration, placeName, plural, route } from "./format";
+import { useState } from "react";
+import { changeFlight, type Flight } from "./api";
+import { about, airTimeIsEstimate, day, duration, placeName, plain, plural, route } from "./format";
 
 const byText = (text: (f: Flight) => string | null | undefined) => (a: Flight, b: Flight) =>
   // Flights without the value go last.
   Number(!text(a)) - Number(!text(b)) || (text(a) ?? "").localeCompare(text(b) ?? "", "en", { numeric: true });
 
+const byAirTime = (direction: 1 | -1) => (a: Flight, b: Flight) =>
+  // Flights without a time go last, whatever the direction.
+  Number(!a.real_data) - Number(!b.real_data) || direction * ((a.air_time_s ?? 0) - (b.air_time_s ?? 0));
+
 // The server sends the newest first, and sorting keeps that order among equals.
 const SORTS = {
   "Newest first": () => 0,
-  "Oldest first": (a: Flight, b: Flight) => Date.parse(a.takeoff) - Date.parse(b.takeoff),
-  "Longest first": (a: Flight, b: Flight) => b.air_time_s - a.air_time_s,
-  "Shortest first": (a: Flight, b: Flight) => a.air_time_s - b.air_time_s,
+  "Oldest first": () => 0, // turned round below
+  "Longest first": byAirTime(-1),
+  "Shortest first": byAirTime(1),
   "Flight number": byText((f) => f.flight_number),
   Route: byText(route),
   Airline: byText((f) => f.airline),
@@ -20,9 +25,15 @@ const SORTS = {
 export type View = { search: string; sort: keyof typeof SORTS };
 export const INITIAL_VIEW: View = { search: "", sort: "Newest first" };
 
-type Props = { flights: Flight[]; view: View; onView: (view: View) => void };
+type Props = {
+  flights: Flight[];
+  view: View;
+  offline: boolean;
+  onView: (view: View) => void;
+  onChange: () => Promise<void>;
+};
 
-export function FlightList({ flights, view, onView }: Props) {
+export function FlightList({ flights, view, offline, onView, onChange }: Props) {
   const words = plain(view.search).split(/\s+/);
   const shown = flights
     .filter((flight) => {
@@ -30,6 +41,7 @@ export function FlightList({ flights, view, onView }: Props) {
       return words.every((word) => text.includes(word));
     })
     .sort(SORTS[view.sort]);
+  if (view.sort === "Oldest first") shown.reverse();
   return (
     <>
       <h1>Flights</h1>
@@ -70,12 +82,50 @@ export function FlightList({ flights, view, onView }: Props) {
               </span>
               <span className="airline">{flight.airline}</span>
               <span className="aircraft">{flight.aircraft?.model ?? flight.aircraft?.type_code}</span>
-              <span className="duration">{about(airTimeIsEstimate(flight), duration(flight.air_time_s))}</span>
+              <span className="duration">
+                {flight.real_data ? (
+                  about(airTimeIsEstimate(flight), duration(flight.air_time_s))
+                ) : (
+                  <span className="hint">added by hand</span>
+                )}
+              </span>
             </a>
+            <Rimowa flight={flight} disabled={offline} onChange={onChange} />
           </li>
         ))}
       </ul>
     </>
+  );
+}
+
+/** Saves at once, so that many flights can be ticked one after another. */
+function Rimowa({ flight, disabled, onChange }: { flight: Flight; disabled: boolean; onChange: () => Promise<void> }) {
+  const [saving, setSaving] = useState<boolean>(); // the new value, until the server has it
+  const [error, setError] = useState<string>();
+
+  async function save(rimowa: boolean) {
+    setSaving(rimowa);
+    setError(undefined);
+    try {
+      await changeFlight(flight.id, { rimowa });
+      await onChange();
+    } catch (error) {
+      setError((error as Error).message);
+    }
+    setSaving(undefined);
+  }
+
+  return (
+    <label className="rimowa">
+      <input
+        type="checkbox"
+        aria-label={`Rimowa on ${route(flight)}, ${day(flight.date)}`}
+        checked={saving ?? flight.rimowa}
+        disabled={disabled || saving !== undefined}
+        onChange={(event) => save(event.target.checked)}
+      />
+      <span className={error ? "error" : "hint"}>{error ? "Not saved" : "Rimowa"}</span>
+    </label>
   );
 }
 
@@ -85,9 +135,7 @@ function searchText(f: Flight) {
     [
       ...[f.date, day(f.date), f.flight_number, f.callsign, f.airline, f.seat, f.notes, ...airports],
       ...[f.aircraft?.registration, f.aircraft?.type_code, f.aircraft?.model],
+      ...[f.rimowa && "Rimowa", !f.real_data && "added by hand"].filter(Boolean),
     ].join(" "),
   );
 }
-
-/** Lower case and without accents, so that "dusseldorf" finds "Düsseldorf". */
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
